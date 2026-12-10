@@ -4,7 +4,7 @@
 
 from __future__ import unicode_literals
 import frappe
-from frappe import utils
+from frappe import _, utils
 from frappe.model.document import Document
 
 class RepairEstimate(Document):
@@ -80,32 +80,34 @@ class RepairEstimate(Document):
                         'qty': p.qty
                     })
 
-@frappe.whitelist()                    
+BILLTO_PRICE_LIST_FIELD = {
+    "Customer": "customer_pl",
+    "Insurance": "insurance_pl",
+    "Warranty": "warranty_pl",
+}
+
+@frappe.whitelist()
 def get_rate(doc, item, billto):
-    if billto == "Customer":
-        rate = frappe.db.sql("""SELECT price_list_rate FROM `tabRepair Estimate` e, `tabItem Price` p
-            WHERE e.customer_pl = p.price_list AND p.item_code = %s AND e.name = %s""", 
-            (item, doc), as_dict=1)
-        for r in rate:
-            return r.price_list_rate
-        else:
-            frappe.throw("No Pricelist found.")
-    
-    if billto == "Insurance":
-        rate = frappe.db.sql("""SELECT price_list_rate FROM `tabRepair Estimate` e, `tabItem Price` p
-            WHERE e.insurance_pl = p.price_list AND p.item_code = %s AND e.name = %s""", 
-            (item, doc), as_dict=1)
-        for r in rate:
-            return r.price_list_rate
-        else:
-            frappe.throw("No Pricelist found.")
-    
-    if billto == "Warranty":
-        rate = frappe.db.sql("""SELECT price_list_rate FROM `tabRepair Estimate` e, `tabItem Price` p
-            WHERE e.warranty_pl = p.price_list AND p.item_code = %s AND e.name = %s""", 
-            (item, doc), as_dict=1)
-        for r in rate:
-            return r.price_list_rate
-        else:
-            frappe.throw("No Pricelist found.")
-           
+    try:
+        estimate = frappe.get_doc("Repair Estimate", doc)
+    except frappe.DoesNotExistError:
+        frappe.clear_last_message()
+        frappe.throw(_("Not permitted"), frappe.PermissionError)
+    estimate.check_permission("read")
+
+    fieldname = BILLTO_PRICE_LIST_FIELD.get(billto)
+    if not fieldname:
+        return None
+
+    price_list = estimate.get(fieldname)
+    if not price_list:
+        frappe.throw("No Pricelist found.")
+
+    rate = frappe.db.get_value(
+        "Item Price",
+        {"price_list": price_list, "item_code": item},
+        "price_list_rate",
+    )
+    if rate is None:
+        frappe.throw("No Pricelist found.")
+    return rate
