@@ -49,11 +49,13 @@ class RepairEstimate(Document):
 
     @frappe.whitelist()
     def add_service_pack(self, service_pack):
-        sp = frappe.db.sql("""SELECT * FROM `tabService Pack Operation`
-            WHERE parent = %s
-            """, (service_pack), as_dict=1)
-        
-        for i in sp:
+        if not frappe.has_permission("Service Pack", "read"):
+            frappe.throw("Not permitted to read Service Pack", frappe.PermissionError)
+
+        sp = frappe.get_doc("Service Pack", service_pack)
+        sp.check_permission("read")
+
+        for i in sp.get("operations") or []:
             op = frappe.get_doc("Item", i.repair_operation)
             self.append("operations",
                 {
@@ -63,11 +65,8 @@ class RepairEstimate(Document):
                     'uom': i.uom,
                     'qty': op.standard_qty
                 })
-            
-            spareparts = frappe.db.sql("""SELECT * FROM `tabRepair Operation Sparepart`
-                WHERE parent = %s""", (i.repair_operation), as_dict=1)
 
-            for p in spareparts:
+            for p in op.get("spareparts") or []:
                 self.append("spareparts",
                     {
                         'operation': i.repair_operation,
