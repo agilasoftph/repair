@@ -163,8 +163,8 @@ class FrameworkDouble(object):
 
 	def set_user(self, user, roles):
 		self.user = user
-		# Frappe adds the All role to every user in get_roles.
-		self.roles[user] = list(roles) + ["All"]
+		# permissions.get_roles adds All and Guest for every non-Guest user.
+		self.roles[user] = list(roles) + ["All", "Guest"]
 
 	def _install(self):
 		framework = self
